@@ -197,9 +197,32 @@ SELECT strftime('%H', seen_at) hour, COUNT(*) FROM sightings GROUP BY hour;
 | `POST /api/home` | persist a picked location to `home.json` |
 | `GET /api/search?q=` | address lookup |
 
-It binds to `127.0.0.1` only. To reach it from your phone on the same Wi-Fi,
-change the `host` in `webapp.py` to `0.0.0.0` — but only do that on a network
-you trust, since there's no authentication.
+It binds to `127.0.0.1` by default.
+
+### Opening it on your phone
+
+```bash
+./.venv/bin/python webapp.py --lan
+```
+
+This serves on all interfaces and prints the address to type into your phone,
+e.g. `http://192.168.x.x:5055`. The phone has to be on the same Wi-Fi.
+
+Three things to expect:
+
+- **macOS firewall** will likely prompt the first time; allow incoming
+  connections for `python` or the phone will time out.
+- **The `◎ Me` button won't work there.** Browsers restrict geolocation to
+  secure origins, and a plain-http LAN address isn't one (only `localhost` is
+  exempt). Tap the map to move the pin instead — and normally you don't need to,
+  since `home.json` already has your spot.
+- **The IP can change** when your router hands out a new lease. The startup
+  banner always prints the current one; reserve a static lease if you want it
+  fixed.
+
+There is no login. On `--lan`, anyone on that network can open it and read your
+saved coordinates — fine at home, not on shared or public Wi-Fi. Leave the flag
+off for ordinary desktop use.
 
 ## Next
 

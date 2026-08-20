@@ -151,6 +151,43 @@ def api_search():
     return jsonify({"results": results})
 
 
+def lan_address():
+    """This machine's address on the local network, for opening on a phone.
+
+    Opening a UDP socket toward a public address makes the OS pick the interface
+    it would actually route through; nothing is sent.
+    """
+    import socket
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.connect(("8.8.8.8", 80))
+        return sock.getsockname()[0]
+    except Exception:
+        return None
+    finally:
+        sock.close()
+
+
 if __name__ == "__main__":
-    print("plane-watch UI  ->  http://127.0.0.1:5055")
-    app.run(host="127.0.0.1", port=5055, debug=False)
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Plane Watch map UI")
+    parser.add_argument("--lan", action="store_true",
+                        help="serve to other devices on your network (e.g. your phone)")
+    parser.add_argument("--host", default=None, help="explicit bind address")
+    parser.add_argument("--port", type=int, default=5055)
+    args = parser.parse_args()
+
+    host = args.host or ("0.0.0.0" if args.lan else "127.0.0.1")
+
+    print(f"plane-watch UI  ->  http://127.0.0.1:{args.port}")
+    if host == "0.0.0.0":
+        lan = lan_address()
+        if lan:
+            print(f"on your phone    ->  http://{lan}:{args.port}")
+        print("\n  Reachable by anything on this network -- there is no login.")
+        print("  Only do this on a network you trust, and stop it when you're done.")
+        print("  The browser's location button won't work over plain http on a phone;")
+        print("  set your spot by tapping the map instead.\n")
+
+    app.run(host=host, port=args.port, debug=False)
