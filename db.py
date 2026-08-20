@@ -41,15 +41,25 @@ CREATE TABLE IF NOT EXISTS route_cache (
 """
 
 
+# Any entry point may be the first to touch the database, so the schema is
+# applied lazily on the first connection rather than relying on a caller
+# remembering to run init().
+_schema_ready = False
+
+
 def connect():
+    global _schema_ready
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    if not _schema_ready:
+        conn.executescript(SCHEMA)
+        conn.commit()
+        _schema_ready = True
     return conn
 
 
 def init():
-    with connect() as conn:
-        conn.executescript(SCHEMA)
+    connect().close()
 
 
 def log_sighting(plane):
