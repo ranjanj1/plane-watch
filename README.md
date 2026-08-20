@@ -27,8 +27,8 @@ cp .env.example .env
 Then edit `.env` — the two things that matter:
 
 - **`HOME_LAT` / `HOME_LON`** — right-click your apartment in Google Maps and
-  copy the numbers. Every "is it overhead?" and "which way to look" answer is
-  computed from this, so a lazy guess gives lazy answers.
+  copy the numbers, or just pick the spot on the map in the UI. Every "can I see
+  it?" and "which way to look" answer is computed from this.
 - **`NTFY_TOPIC`** — any unguessable string, e.g. `plane-watch-8f3k2j`. Install
   the [ntfy](https://ntfy.sh) app on your phone and subscribe to that topic.
   Anyone who guesses the name can read your notifications, so make it random.
@@ -92,6 +92,50 @@ phone when a plane is projected to come within `OVERHEAD_RADIUS_NM`. Useful flag
 Notifications are timed to arrive up to 150 seconds *before* the closest
 approach, so you have time to get to a window.
 
+## What you can actually see
+
+A balcony is not a planetarium. It shows you a wedge of sky, and the app only
+alerts on aircraft that will cross **that wedge**:
+
+- **left and right** by the walls — a facing direction and a total width
+- **below** by the railing and whatever is on the ground
+- **above** by the ceiling, or the floor of the balcony upstairs
+
+That last one is the counterintuitive part, and it inverts the naive design. A
+plane passing directly overhead at 85° is behind concrete — invisible. The
+planes worth telling you about are the ones crossing your wedge at a moderate
+angle, which are usually *not* the closest ones.
+
+Set it in the map UI (`Home` → *What you can see from there*), or in `.env`:
+
+```
+VIEW_BEARING_DEG=132    # compass direction you face
+VIEW_WIDTH_DEG=60       # total span, i.e. 30 deg either side
+VIEW_MIN_ELEV_DEG=10    # railing cuts off everything below this
+VIEW_MAX_ELEV_DEG=75    # ceiling cuts off everything above this
+VIEW_ONLY_ALERTS=true
+```
+
+The effect is dramatic near a busy airport. A typical scan shows ~9 aircraft in
+range and **2** that you could actually see; the rest are behind the building or
+sitting too low to clear the railing.
+
+### Calibrating it
+
+The two elevation limits are guesses until you check them. The app calibrates
+itself if you let it:
+
+1. Stand on the balcony with the map open on your phone.
+2. When a plane appears at the very bottom edge of your view, tap it — the
+   elevation shown is your real `VIEW_MIN_ELEV_DEG`.
+3. When one disappears under the ceiling, tap it — that is your
+   `VIEW_MAX_ELEV_DEG`.
+
+One caveat on the facing: if your phone's compass is set to magnetic rather than
+true north, the reading is off by roughly 6° around Cincinnati. With a 60° window
+that is a small error, but it is worth a check if planes keep showing up just
+outside the edge of the wedge.
+
 ## Tuning the noise
 
 CVG is busy. Out of the box you'll get pushed for anything within 3 nm below
@@ -149,7 +193,7 @@ SELECT strftime('%H', seen_at) hour, COUNT(*) FROM sightings GROUP BY hour;
 | endpoint | purpose |
 |---|---|
 | `GET /api/config` | home location and ring radii |
-| `GET /api/planes?lat=&lon=&radius=&elev_ft=` | enriched aircraft, nearest first |
+| `GET /api/planes?lat=&lon=&radius=&elev_ft=&bearing=&width=&min_elev=&max_elev=` | enriched aircraft, nearest first, each flagged with whether and when it crosses your view |
 | `POST /api/home` | persist a picked location to `home.json` |
 | `GET /api/search?q=` | address lookup |
 

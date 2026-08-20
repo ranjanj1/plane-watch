@@ -42,6 +42,19 @@ MAX_ALERT_ALT_FT = _i("MAX_ALERT_ALT_FT", 30000)
 ALERT_COOLDOWN_MIN = _i("ALERT_COOLDOWN_MIN", 30)
 POLL_INTERVAL_SEC = _i("POLL_INTERVAL_SEC", 5)
 
+# What you can actually see. A balcony shows you a wedge of sky, not a dome:
+# walls cut it off left and right, the railing cuts off the bottom, and the
+# ceiling cuts off the top -- so anything near straight up is hidden.
+_view = _home.get("view") or {}
+VIEW_BEARING_DEG = float(_view.get("bearing") or _f("VIEW_BEARING_DEG", 135))
+VIEW_WIDTH_DEG = float(_view.get("width") or _f("VIEW_WIDTH_DEG", 170))
+VIEW_MIN_ELEV_DEG = float(_view.get("min_elev") if _view.get("min_elev") is not None
+                          else _f("VIEW_MIN_ELEV_DEG", 10))
+VIEW_MAX_ELEV_DEG = float(_view.get("max_elev") or _f("VIEW_MAX_ELEV_DEG", 75))
+# When true, only push about aircraft that will actually cross your view.
+VIEW_ONLY_ALERTS = (os.getenv("VIEW_ONLY_ALERTS", "true").strip().lower()
+                    in ("1", "true", "yes", "on"))
+
 ADSB_SOURCE = os.getenv("ADSB_SOURCE", "adsbfi").strip().lower()
 
 NTFY_BASE_URL = (os.getenv("NTFY_BASE_URL") or "https://ntfy.sh").rstrip("/")

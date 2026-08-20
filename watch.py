@@ -15,9 +15,10 @@ import db
 import enrich
 import geo
 import notify
+import view
 from config import (ALERT_COOLDOWN_MIN, HOME_ELEV_FT, HOME_LAT, HOME_LON,
                     MAX_ALERT_ALT_FT, OVERHEAD_RADIUS_NM, POLL_INTERVAL_SEC,
-                    SCAN_RADIUS_NM)
+                    SCAN_RADIUS_NM, VIEW_ONLY_ALERTS)
 from live import observe
 from sources import adsb
 
@@ -32,17 +33,26 @@ _encounters = {}
 
 
 def is_alertable(plane):
-    """Would you actually want your phone to buzz for this one?"""
+    """Would you actually want your phone to buzz for this one?
+
+    With VIEW_ONLY_ALERTS on, the test is "will this cross the patch of sky I
+    can see from the balcony", not "will it pass near the building". Those are
+    very different questions: a plane directly overhead is behind the ceiling,
+    and most of what passes close by sits too low to clear the railing.
+    """
     if plane.get("on_ground"):
         return False
     alt = plane.get("alt_ft")
     if MAX_ALERT_ALT_FT and alt is not None and alt > MAX_ALERT_ALT_FT:
         return False
 
-    # Already inside the overhead bubble.
+    if VIEW_ONLY_ALERTS:
+        vis = plane.get("visibility") or {}
+        eta = vis.get("eta_sec")
+        return eta is not None and eta <= LEAD_TIME_SEC
+
     if plane["dist_nm"] <= OVERHEAD_RADIUS_NM:
         return True
-    # Or heading for it, close enough in time to be worth walking outside for.
     cpa, eta = plane.get("cpa_nm"), plane.get("cpa_sec")
     return (cpa is not None and eta is not None
             and cpa <= OVERHEAD_RADIUS_NM and 0 < eta <= LEAD_TIME_SEC)
@@ -50,18 +60,26 @@ def is_alertable(plane):
 
 def format_alert(plane):
     """The text that lands on your lock screen."""
-    eta = plane.get("cpa_sec")
-    if eta and eta > 5:
-        when = f"overhead in ~{eta}s"
+    vis = plane.get("visibility") or {}
+    peak = vis.get("peak")
+
+    if VIEW_ONLY_ALERTS and vis.get("eta_sec") is not None:
+        eta = vis["eta_sec"]
+        when = "in view now" if eta == 0 else f"in view in ~{eta}s"
+        look = f"look {plane['compass']}"
+        if peak:
+            look = (f"look {geo.compass(peak['bearing_deg'])}, "
+                    f"rising to {int(round(peak['elevation_deg']))}° up")
+        lines = [when, look]
     else:
-        when = f"overhead now ({plane['dist_nm']:.1f} nm)"
-
-    elev = plane.get("elevation_deg")
-    look = f"look {plane['compass']}"
-    if elev is not None:
-        look += f", {int(round(elev))}° up"
-
-    lines = [when, f"{look}"]
+        eta = plane.get("cpa_sec")
+        when = (f"overhead in ~{eta}s" if eta and eta > 5
+                else f"overhead now ({plane['dist_nm']:.1f} nm)")
+        elev = plane.get("elevation_deg")
+        look = f"look {plane['compass']}"
+        if elev is not None:
+            look += f", {int(round(elev))}° up"
+        lines = [when, look]
 
     aircraft = plane.get("description") or plane.get("type_code") or "unknown type"
     detail = [aircraft]
@@ -125,6 +143,7 @@ def poll_once(dry_run=False, verbose=True):
         # logged row. The route lookup is a network call, so it waits until we
         # know we're actually pushing about this one.
         enrich.enrich(plane, with_route=False)
+        plane["visibility"] = view.visibility(plane, HOME_LAT, HOME_LON, HOME_ELEV_FT)
         track_encounter(plane)
 
         if not is_alertable(plane):
@@ -166,8 +185,18 @@ def main():
         print("test push sent")
         return
 
-    print(f"watching {SCAN_RADIUS_NM:.0f} nm around {HOME_LAT}, {HOME_LON} "
-          f"(overhead = {OVERHEAD_RADIUS_NM:.0f} nm, elev {HOME_ELEV_FT:.0f} ft)")
+    if VIEW_ONLY_ALERTS:
+        from config import (VIEW_BEARING_DEG, VIEW_MAX_ELEV_DEG,
+                            VIEW_MIN_ELEV_DEG, VIEW_WIDTH_DEG)
+        half = VIEW_WIDTH_DEG / 2
+        print(f"watching {SCAN_RADIUS_NM:.0f} nm around {HOME_LAT}, {HOME_LON}")
+        print(f"alerting only on what you can see: "
+              f"{VIEW_BEARING_DEG - half:.0f}-{VIEW_BEARING_DEG + half:.0f}° "
+              f"({geo.compass(VIEW_BEARING_DEG)}), "
+              f"{VIEW_MIN_ELEV_DEG:.0f}-{VIEW_MAX_ELEV_DEG:.0f}° above horizon")
+    else:
+        print(f"watching {SCAN_RADIUS_NM:.0f} nm around {HOME_LAT}, {HOME_LON} "
+              f"(overhead = {OVERHEAD_RADIUS_NM:.0f} nm, elev {HOME_ELEV_FT:.0f} ft)")
     while True:
         try:
             poll_once(dry_run=args.dry_run)

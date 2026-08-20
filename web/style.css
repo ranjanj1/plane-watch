@@ -41,12 +41,19 @@ html, body {
 .brand-mark { color: var(--accent); font-size: 18px; }
 .brand-name { letter-spacing: .2px; }
 @media (max-width: 640px) { .brand-name { display: none; } }
+@media (max-width: 900px) {
+  .topbar { gap: 8px; padding: 0 8px; }
+  .topbar-right { gap: 10px; }
+  .stat span { display: none; }
+  #visBtn span:not(.chip-icon) { display: none; }
+  .chip { padding: 6px 10px; }
+}
 
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
 .stat { display: flex; align-items: baseline; gap: 5px; }
 .stat b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .stat span { color: var(--dim); font-size: 12px; }
-.overhead-stat b { color: var(--hot); }
+.overhead-stat b { color: #35d07f; }
 
 .chip {
   display: inline-flex; align-items: center; gap: 7px;
@@ -164,6 +171,23 @@ input:focus { outline: none; border-color: var(--accent); }
 
 .coord-row { display: flex; gap: 10px; margin-top: 12px; }
 .coord-row label { flex: 1; display: flex; align-items: center; gap: 7px; color: var(--dim); font-size: 12px; }
+.cone-block { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.cone-block h3 { margin: 0 0 6px; font-size: 13px; }
+.cone-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 12px; }
+.cone-grid label {
+  display: flex; align-items: center; gap: 6px;
+  color: var(--dim); font-size: 12px;
+}
+.cone-grid input { width: 100%; min-width: 0; padding: 7px 9px; }
+.cone-readout { margin: 11px 0 0; font-size: 12.5px; color: var(--accent); }
+
+.chip.on { background: var(--accent); color: #06101d; border-color: var(--accent); font-weight: 600; }
+.chip.on .chip-icon { color: #06101d; }
+
+.plane-row.invisible { opacity: .38; }
+.plane-row.can-see { border-left-color: #35d07f; }
+.pr-see { color: #35d07f; font-weight: 600; }
+
 .sheet-actions { margin-top: 14px; }
 .sheet-actions .btn { width: 100%; }
 .note { margin: 10px 0 0; font-size: 12.5px; color: var(--hot); }
@@ -208,6 +232,7 @@ input:focus { outline: none; border-color: var(--accent); }
 .eye { fill: var(--text); }
 
 .facts { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.facts .span2 { grid-column: 1 / -1; }
 .facts dt { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
 .facts dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; }
 .route {

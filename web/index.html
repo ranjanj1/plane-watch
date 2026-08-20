@@ -20,9 +20,13 @@
     <span id="locLabel">Home</span>
   </button>
 
+  <button id="visBtn" class="chip" title="Show only aircraft you can see from the balcony">
+    <span class="chip-icon">👁</span><span>Visible only</span>
+  </button>
+
   <div class="topbar-right">
     <div class="stat"><b id="countAll">0</b><span>in range</span></div>
-    <div class="stat overhead-stat"><b id="countOverhead">0</b><span>overhead</span></div>
+    <div class="stat overhead-stat"><b id="countOverhead">0</b><span>you can see</span></div>
     <div class="live" id="liveDot" title="Updating">
       <span class="pulse"></span><span id="liveText">live</span>
     </div>
@@ -45,8 +49,22 @@
     <label>Lat <input id="latInput" type="number" step="0.000001"></label>
     <label>Lon <input id="lonInput" type="number" step="0.000001"></label>
   </div>
+  <div class="cone-block">
+    <h3>What you can see from there</h3>
+    <p class="hint">Point your phone's compass off the balcony for the facing.
+       The highest angle matters more than people expect — a ceiling overhead
+       hides planes passing straight above you.</p>
+    <div class="cone-grid">
+      <label>Facing<input id="vBearing" type="number" min="0" max="359" step="1"><span>°</span></label>
+      <label>Width<input id="vWidth" type="number" min="5" max="360" step="5"><span>°</span></label>
+      <label>Lowest<input id="vMinElev" type="number" min="0" max="89" step="1"><span>°</span></label>
+      <label>Highest<input id="vMaxElev" type="number" min="1" max="90" step="1"><span>°</span></label>
+    </div>
+    <p class="cone-readout" id="coneReadout"></p>
+  </div>
+
   <div class="sheet-actions">
-    <button id="saveHome" class="btn btn-primary">Save as my location</button>
+    <button id="saveHome" class="btn btn-primary">Save location and view</button>
   </div>
   <p class="note" id="saveNote" hidden></p>
 </div>
@@ -117,6 +135,7 @@
     <div><dt>Speed</dt><dd id="dSpeed">—</dd></div>
     <div><dt>Distance</dt><dd id="dDist">—</dd></div>
     <div><dt>Closest approach</dt><dd id="dCpa">—</dd></div>
+    <div class="span2"><dt>Highest in your view</dt><dd id="dPeak">—</dd></div>
   </dl>
   <div class="route" id="dRoute" hidden></div>
 </section>

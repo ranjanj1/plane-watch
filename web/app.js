@@ -13,12 +13,13 @@ const state = {
   trails: new Map(),   // hex -> [[lat, lon], ...]
   picking: false,
   markers: new Map(),  // hex -> L.Marker
-  trailLines: new Map()
+  view: { bearing: 135, width: 170, min_elev: 10, max_elev: 75 },
+  visibleOnly: false
 };
 
 const $ = (id) => document.getElementById(id);
 
-let map, homeMarker, scanCircle, overheadCircle, planeLayer, trailLayer;
+let map, homeMarker, scanCircle, overheadCircle, planeLayer, trailLayer, coneShape;
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -50,6 +51,23 @@ function fmtLook(p) {
 
 function isOverhead(p) { return p.dist_nm <= state.overheadRadiusNm; }
 
+function canSee(p) { return p.visible_now || p.visible_in_sec !== null; }
+
+/** What the map and list should show, given the "visible only" toggle. */
+function shownPlanes() {
+  return state.visibleOnly ? state.planes.filter(canSee) : state.planes;
+}
+
+function seeLabel(p) {
+  if (p.visible_now) return "in view";
+  if (p.visible_in_sec !== null && p.visible_in_sec !== undefined) {
+    return p.visible_in_sec < 90
+      ? `in view in ${p.visible_in_sec}s`
+      : `in view in ${Math.round(p.visible_in_sec / 60)} min`;
+  }
+  return "";
+}
+
 function planeName(p) {
   return p.flight_no || p.callsign || p.registration || p.hex.toUpperCase();
 }
@@ -73,6 +91,31 @@ function planeIcon(p, selected) {
     iconSize: [26, 26],
     iconAnchor: [13, 13]
   });
+}
+
+/** Wedge outline for the sky you can actually see, as [lat, lon] pairs. */
+function conePoints(lat, lon, radiusNm, bearing, width, steps = 32) {
+  const pts = [[lat, lon]];
+  const start = bearing - width / 2;
+  const cosLat = Math.cos(lat * Math.PI / 180) || 1e-9;
+  for (let i = 0; i <= steps; i++) {
+    const b = (start + width * i / steps) * Math.PI / 180;
+    pts.push([lat + (radiusNm * Math.cos(b)) / 60,
+              lon + (radiusNm * Math.sin(b)) / (60 * cosLat)]);
+  }
+  pts.push([lat, lon]);
+  return pts;
+}
+
+function drawCone() {
+  const pts = conePoints(state.home.lat, state.home.lon,
+                         state.scanRadiusNm, state.view.bearing, state.view.width);
+  if (coneShape) { coneShape.setLatLngs(pts); return; }
+  coneShape = L.polygon(pts, {
+    color: "#35d07f", weight: 1.2, opacity: .55,
+    fillColor: "#35d07f", fillOpacity: .09, interactive: false
+  }).addTo(map);
+  coneShape.bringToBack();
 }
 
 function initMap() {
@@ -109,6 +152,8 @@ function initMap() {
     fillColor: "#ffcc4d", fillOpacity: .07
   }).addTo(map);
 
+  drawCone();
+
   map.on("click", (e) => {
     if (!state.picking) return;
     setHome(e.latlng.lat, e.latlng.lng, "Custom pin");
@@ -140,6 +185,7 @@ function setHome(lat, lon, label) {
   homeMarker.setLatLng([lat, lon]);
   scanCircle.setLatLng([lat, lon]);
   overheadCircle.setLatLng([lat, lon]);
+  drawCone();
   $("latInput").value = lat.toFixed(6);
   $("lonInput").value = lon.toFixed(6);
   $("locLabel").textContent = state.home.label;
@@ -154,7 +200,7 @@ function renderMap() {
   trailLayer.clearLayers();
   state.markers.clear();
 
-  for (const p of state.planes) {
+  for (const p of shownPlanes()) {
     const selected = p.hex === state.selectedHex;
 
     const trail = state.trails.get(p.hex);
@@ -174,20 +220,25 @@ function renderMap() {
 
 function renderList() {
   const list = $("planeList");
+  const rows = shownPlanes();
   list.innerHTML = "";
-  $("emptyState").hidden = state.planes.length > 0;
-  if (!state.planes.length) {
-    $("emptyState").textContent = "Nothing in range right now.";
+  $("emptyState").hidden = rows.length > 0;
+  if (!rows.length) {
+    $("emptyState").textContent = state.visibleOnly
+      ? "Nothing crossing your view right now."
+      : "Nothing in range right now.";
     return;
   }
 
-  for (const p of state.planes) {
+  for (const p of rows) {
     const li = document.createElement("li");
     li.className = "plane-row"
       + (p.hex === state.selectedHex ? " selected" : "")
-      + (isOverhead(p) ? " overhead" : "");
+      + (isOverhead(p) ? " overhead" : "")
+      + (canSee(p) ? " can-see" : " invisible");
     li.onclick = () => select(p.hex, true);
 
+    const see = seeLabel(p);
     const cpa = fmtCpa(p);
     li.innerHTML = `
       <div class="pr-flight">${planeName(p)}</div>
@@ -197,7 +248,7 @@ function renderList() {
       <div class="pr-sub">
         <span>${fmtAlt(p)}</span>
         <span>${p.phase || ""}</span>
-        ${cpa ? `<span class="cpa">${cpa}</span>` : ""}
+        ${see ? `<span class="pr-see">${see}</span>` : (cpa ? `<span class="cpa">${cpa}</span>` : "")}
       </div>`;
     list.appendChild(li);
   }
@@ -212,7 +263,7 @@ function renderDetail() {
   $("dAirline").textContent = p.airline || "Unknown operator";
   $("dFlight").textContent = [planeName(p), p.year ? `built ${p.year}` : ""]
     .filter(Boolean).join(" · ");
-  $("dPhase").textContent = p.phase || "—";
+  $("dPhase").textContent = seeLabel(p) || p.phase || "—";
 
   $("dCompass").textContent = p.compass || "—";
   $("dNeedle").setAttribute("transform", `rotate(${p.bearing_deg || 0} 50 50)`);
@@ -237,6 +288,12 @@ function renderDetail() {
   $("dSpeed").textContent = p.gs_kt ? `${Math.round(p.gs_kt)} kt` : "—";
   $("dDist").textContent = `${p.dist_nm.toFixed(1)} nm`;
   $("dCpa").textContent = fmtCpa(p) || "—";
+  const peak = $("dPeak");
+  if (peak) {
+    peak.textContent = p.visible_peak_elev !== null && p.visible_peak_elev !== undefined
+      ? `${p.visible_peak_compass} ${Math.round(p.visible_peak_elev)}°`
+      : "not in view";
+  }
 
   const route = $("dRoute");
   route.hidden = !p.route_label;
@@ -261,8 +318,11 @@ function setLive(ok, text) {
 
 async function refresh() {
   const { lat, lon, elev_ft } = state.home;
+  const v = state.view;
   const url = `/api/planes?lat=${lat}&lon=${lon}`
-            + `&radius=${state.scanRadiusNm}&elev_ft=${elev_ft}`;
+            + `&radius=${state.scanRadiusNm}&elev_ft=${elev_ft}`
+            + `&bearing=${v.bearing}&width=${v.width}`
+            + `&min_elev=${v.min_elev}&max_elev=${v.max_elev}`;
   try {
     const resp = await fetch(url);
     const data = await resp.json();
@@ -281,7 +341,7 @@ async function refresh() {
     for (const hex of [...state.trails.keys()]) if (!live.has(hex)) state.trails.delete(hex);
 
     $("countAll").textContent = state.planes.length;
-    $("countOverhead").textContent = state.planes.filter(isOverhead).length;
+    $("countOverhead").textContent = state.planes.filter(canSee).length;
     setLive(true, "live");
 
     renderMap(); renderList(); renderDetail();
@@ -366,6 +426,34 @@ async function doSearch() {
   } catch { box.innerHTML = "<li class='dim'>Search failed.</li>"; }
 }
 
+const CONE_FIELDS = { vBearing: "bearing", vWidth: "width",
+                      vMinElev: "min_elev", vMaxElev: "max_elev" };
+
+function syncConeInputs() {
+  for (const [id, key] of Object.entries(CONE_FIELDS)) $(id).value = state.view[key];
+  updateConeReadout();
+}
+
+function updateConeReadout() {
+  const v = state.view;
+  const half = v.width / 2;
+  const from = ((v.bearing - half) % 360 + 360) % 360;
+  const to = (v.bearing + half) % 360;
+  $("coneReadout").textContent =
+    `${Math.round(from)}° to ${Math.round(to)}°, ` +
+    `${Math.round(v.min_elev)}°–${Math.round(v.max_elev)}° above the horizon`;
+}
+
+function onConeInput() {
+  for (const [id, key] of Object.entries(CONE_FIELDS)) {
+    const n = parseFloat($(id).value);
+    if (!Number.isNaN(n)) state.view[key] = n;
+  }
+  updateConeReadout();
+  drawCone();
+  refresh();
+}
+
 async function saveHome() {
   const lat = parseFloat($("latInput").value);
   const lon = parseFloat($("lonInput").value);
@@ -373,7 +461,8 @@ async function saveHome() {
   setHome(lat, lon, state.home.label);
   const resp = await fetch("/api/home", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ lat, lon, elev_ft: state.home.elev_ft, label: state.home.label })
+    body: JSON.stringify({ lat, lon, elev_ft: state.home.elev_ft,
+                           label: state.home.label, view: state.view })
   });
   const data = await resp.json();
   const note = $("saveNote");
@@ -390,6 +479,7 @@ async function boot() {
     state.scanRadiusNm = cfg.scan_radius_nm;
     state.overheadRadiusNm = cfg.overhead_radius_nm;
     state.pollSec = cfg.poll_interval_sec || 5;
+    if (cfg.view) state.view = cfg.view;
   } catch { /* fall back to the defaults in state */ }
 
   initMap();
@@ -398,6 +488,15 @@ async function boot() {
 
   $("locBtn").onclick = () => ($("locSheet").hidden ? openSheet() : closeSheet());
   $("locClose").onclick = closeSheet;
+  syncConeInputs();
+  for (const id of Object.keys(CONE_FIELDS)) $(id).addEventListener("input", onConeInput);
+
+  $("visBtn").onclick = () => {
+    state.visibleOnly = !state.visibleOnly;
+    $("visBtn").classList.toggle("on", state.visibleOnly);
+    renderMap(); renderList();
+  };
+
   $("gpsBtn").onclick = useDeviceLocation;
   $("searchInput").addEventListener("input", scheduleSearch);
   $("searchInput").addEventListener("keydown", (e) => {

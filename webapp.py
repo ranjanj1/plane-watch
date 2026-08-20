@@ -12,9 +12,11 @@ from flask import Flask, jsonify, request, send_from_directory
 
 import enrich
 import geo
+import view
 from config import (BASE_DIR, HOME_ELEV_FT, HOME_FILE, HOME_LABEL, HOME_LAT,
                     HOME_LON, OVERHEAD_RADIUS_NM, POLL_INTERVAL_SEC,
-                    SCAN_RADIUS_NM)
+                    SCAN_RADIUS_NM, VIEW_BEARING_DEG, VIEW_MAX_ELEV_DEG,
+                    VIEW_MIN_ELEV_DEG, VIEW_WIDTH_DEG)
 from sources import adsb
 
 app = Flask(__name__, static_folder=str(BASE_DIR / "web"), static_url_path="")
@@ -40,6 +42,8 @@ def api_config():
         "scan_radius_nm": SCAN_RADIUS_NM,
         "overhead_radius_nm": OVERHEAD_RADIUS_NM,
         "poll_interval_sec": POLL_INTERVAL_SEC,
+        "view": {"bearing": VIEW_BEARING_DEG, "width": VIEW_WIDTH_DEG,
+                 "min_elev": VIEW_MIN_ELEV_DEG, "max_elev": VIEW_MAX_ELEV_DEG},
     })
 
 
@@ -50,6 +54,14 @@ def api_planes():
     lon = float(request.args.get("lon", HOME_LON))
     radius = float(request.args.get("radius", SCAN_RADIUS_NM))
     elev_ft = float(request.args.get("elev_ft", HOME_ELEV_FT))
+    # The cone can be tweaked live in the UI before it's saved, so take it from
+    # the query string and fall back to the configured values.
+    cone = {
+        "center": float(request.args.get("bearing", VIEW_BEARING_DEG)),
+        "width": float(request.args.get("width", VIEW_WIDTH_DEG)),
+        "min_elev": float(request.args.get("min_elev", VIEW_MIN_ELEV_DEG)),
+        "max_elev": float(request.args.get("max_elev", VIEW_MAX_ELEV_DEG)),
+    }
 
     planes, error = adsb.fetch(lat, lon, radius)
     if error:
@@ -69,6 +81,13 @@ def api_planes():
             "cpa_nm": round(cpa, 2) if cpa is not None else None,
             "cpa_sec": eta,
         })
+        vis = view.visibility(plane, lat, lon, elev_ft, **cone)
+        plane["visible_now"] = vis["visible_now"]
+        plane["visible_in_sec"] = vis["eta_sec"]
+        plane["visible_peak_elev"] = (round(vis["peak"]["elevation_deg"], 1)
+                                      if vis["peak"] else None)
+        plane["visible_peak_compass"] = (geo.compass(vis["peak"]["bearing_deg"])
+                                         if vis["peak"] else None)
 
     planes.sort(key=lambda p: p["dist_nm"])
     for index, plane in enumerate(planes):
@@ -87,6 +106,13 @@ def api_set_home():
             "lon": round(float(body["lon"]), 6),
             "elev_ft": float(body.get("elev_ft") or HOME_ELEV_FT),
             "label": (body.get("label") or "Home")[:120],
+        }
+        incoming = body.get("view") or {}
+        home["view"] = {
+            "bearing": float(incoming.get("bearing", VIEW_BEARING_DEG)) % 360,
+            "width": max(5.0, min(360.0, float(incoming.get("width", VIEW_WIDTH_DEG)))),
+            "min_elev": max(0.0, min(89.0, float(incoming.get("min_elev", VIEW_MIN_ELEV_DEG)))),
+            "max_elev": max(1.0, min(90.0, float(incoming.get("max_elev", VIEW_MAX_ELEV_DEG)))),
         }
     except (KeyError, TypeError, ValueError):
         return jsonify({"error": "lat and lon are required numbers"}), 400
