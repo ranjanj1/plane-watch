@@ -205,8 +205,9 @@ It binds to `127.0.0.1` by default.
 ./.venv/bin/python webapp.py --lan
 ```
 
-This serves on all interfaces and prints the address to type into your phone,
-e.g. `http://192.168.x.x:5055`. The phone has to be on the same Wi-Fi.
+This serves on all interfaces and prints the address to type into your phone —
+a private `192.168.x.x` style address on your own network. The phone has to be
+on the same Wi-Fi.
 
 Three things to expect:
 
