@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plane Watch</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">✈</span>
+    <span class="brand-name">Plane Watch</span>
+  </div>
+
+  <button id="locBtn" class="chip" title="Change your location">
+    <span class="chip-icon">◎</span>
+    <span id="locLabel">Home</span>
+  </button>
+
+  <div class="topbar-right">
+    <div class="stat"><b id="countAll">0</b><span>in range</span></div>
+    <div class="stat overhead-stat"><b id="countOverhead">0</b><span>overhead</span></div>
+    <div class="live" id="liveDot" title="Updating">
+      <span class="pulse"></span><span id="liveText">live</span>
+    </div>
+  </div>
+</header>
+
+<!-- Location picker -->
+<div class="sheet" id="locSheet" hidden>
+  <div class="sheet-head">
+    <h2>Where are you?</h2>
+    <button class="icon-btn" id="locClose" aria-label="Close">✕</button>
+  </div>
+  <p class="hint">Search an address, or just click anywhere on the map.</p>
+  <div class="search-row">
+    <input id="searchInput" type="search" placeholder="e.g. Florence, KY" autocomplete="off">
+    <button id="gpsBtn" class="btn" title="Use my device location">◎ Me</button>
+  </div>
+  <ul id="searchResults" class="results"></ul>
+  <div class="coord-row">
+    <label>Lat <input id="latInput" type="number" step="0.000001"></label>
+    <label>Lon <input id="lonInput" type="number" step="0.000001"></label>
+  </div>
+  <div class="sheet-actions">
+    <button id="saveHome" class="btn btn-primary">Save as my location</button>
+  </div>
+  <p class="note" id="saveNote" hidden></p>
+</div>
+
+<main>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <span>Nearest first</span>
+      <span class="dim" id="radiusLabel"></span>
+    </div>
+    <ul id="planeList" class="plane-list"></ul>
+    <div class="empty" id="emptyState">Scanning the sky…</div>
+  </aside>
+
+  <div class="map-wrap">
+    <div id="map"></div>
+    <div class="legend">
+      <span class="legend-title">altitude</span>
+      <span class="sw" style="--c:var(--alt1)"></span><span class="dim">&lt;5k</span>
+      <span class="sw" style="--c:var(--alt2)"></span><span class="dim">10k</span>
+      <span class="sw" style="--c:var(--alt3)"></span><span class="dim">20k</span>
+      <span class="sw" style="--c:var(--alt4)"></span><span class="dim">30k+</span>
+    </div>
+    <div class="pick-banner" id="pickBanner" hidden>Click the map to set your location</div>
+  </div>
+</main>
+
+<!-- Selected aircraft detail -->
+<section class="detail" id="detail" hidden>
+  <button class="icon-btn detail-close" id="detailClose" aria-label="Close">✕</button>
+  <div class="detail-head">
+    <div>
+      <div class="detail-airline" id="dAirline">—</div>
+      <div class="detail-flight" id="dFlight">—</div>
+    </div>
+    <div class="detail-badge" id="dPhase">—</div>
+  </div>
+
+  <div class="look">
+    <div class="look-cell">
+      <svg viewBox="0 0 100 100" class="compass" aria-hidden="true">
+        <circle cx="50" cy="50" r="44" class="compass-ring"/>
+        <text x="50" y="16" class="compass-tick">N</text>
+        <text x="50" y="92" class="compass-tick">S</text>
+        <text x="90" y="54" class="compass-tick">E</text>
+        <text x="10" y="54" class="compass-tick">W</text>
+        <g id="dNeedle"><polygon points="50,15 44.5,52 55.5,52" class="needle"/></g>
+        <circle cx="50" cy="50" r="3" class="compass-hub"/>
+      </svg>
+      <div class="look-val"><b id="dCompass">—</b><span>face this way</span></div>
+    </div>
+
+    <div class="look-cell">
+      <svg viewBox="0 0 112 68" class="protractor" aria-hidden="true">
+        <path id="dArc" class="arc"/>
+        <line x1="12" y1="58" x2="106" y2="58" class="horizon-ray"/>
+        <line id="dRay" x1="12" y1="58" x2="106" y2="58" class="elev-ray"/>
+        <circle cx="12" cy="58" r="3.2" class="eye"/>
+      </svg>
+      <div class="look-val"><b id="dElev">—</b><span>above the horizon</span></div>
+    </div>
+  </div>
+
+  <dl class="facts">
+    <div><dt>Aircraft</dt><dd id="dType">—</dd></div>
+    <div><dt>Registration</dt><dd id="dReg">—</dd></div>
+    <div><dt>Altitude</dt><dd id="dAlt">—</dd></div>
+    <div><dt>Speed</dt><dd id="dSpeed">—</dd></div>
+    <div><dt>Distance</dt><dd id="dDist">—</dd></div>
+    <div><dt>Closest approach</dt><dd id="dCpa">—</dd></div>
+  </dl>
+  <div class="route" id="dRoute" hidden></div>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -4,5 +4,6 @@ __pycache__/
 *.pyc
 *.sqlite
 data/*.csv
+home.json
 logs/
 .DS_Store

@@ -35,6 +35,30 @@ Then edit `.env` — the two things that matter:
 
 ## Use
 
+### Map UI (start here)
+
+```bash
+./.venv/bin/python webapp.py
+```
+
+Open **http://127.0.0.1:5055**. A dark live map of the sky around you:
+
+- **Pick your location** — click the `Home` chip, then search an address, tap
+  `◎ Me` for your device's GPS, drag the house pin, or click anywhere on the
+  map. `Save as my location` writes `home.json`, which the terminal tools and
+  the watcher read too.
+- **Aircraft** are drawn pointing the way they're actually flying and coloured
+  by altitude, with a fading trail behind each one.
+- **Click any plane** (on the map or in the list) for a detail card: a compass
+  showing which way to face and a protractor showing how far up to look, plus
+  type, registration, speed, and closest approach.
+- The yellow ring is your overhead radius; the dashed ring is the scan limit.
+
+It works on a phone — the layout stacks map-over-list — so you can carry it
+outside and use `◎ Me` to watch from wherever you're standing.
+
+### Terminal
+
 ```bash
 ./.venv/bin/python live.py
 ```
@@ -88,6 +112,8 @@ Let it log for a week first, then tune against what actually showed up.
 | airline names | OpenFlights + local overrides | the dump is ~2014, so cargo carriers and newer airlines are hardcoded in `enrich.py` |
 | airport names | [OurAirports](https://ourairports.com) | offline CSV |
 | routes | [hexdb.io](https://hexdb.io) | **schedules, not live truth** |
+| address search | [Nominatim](https://nominatim.openstreetmap.org) | proxied through `/api/search`, rate-limited to 1 req/sec |
+| map tiles | CARTO dark basemap | loaded in the browser from a CDN |
 
 Aircraft broadcast their position continuously on 1090 MHz (ADS-B). These feeds
 re-broadcast what volunteers' antennas hear. They run on donated bandwidth —
@@ -115,6 +141,21 @@ SELECT airline, COUNT(*) n FROM sightings GROUP BY airline ORDER BY n DESC LIMIT
 SELECT * FROM sightings WHERE dist_nm < 2 ORDER BY seen_at DESC;
 SELECT strftime('%H', seen_at) hour, COUNT(*) FROM sightings GROUP BY hour;
 ```
+
+## Web API
+
+`webapp.py` is a thin Flask wrapper over the same modules the terminal tools use.
+
+| endpoint | purpose |
+|---|---|
+| `GET /api/config` | home location and ring radii |
+| `GET /api/planes?lat=&lon=&radius=&elev_ft=` | enriched aircraft, nearest first |
+| `POST /api/home` | persist a picked location to `home.json` |
+| `GET /api/search?q=` | address lookup |
+
+It binds to `127.0.0.1` only. To reach it from your phone on the same Wi-Fi,
+change the `host` in `webapp.py` to `0.0.0.0` — but only do that on a network
+you trust, since there's no authentication.
 
 ## Next
 

@@ -16,10 +16,24 @@ def _i(name, default):
     return int(float(os.getenv(name) or default))
 
 
-# Where you are.
-HOME_LAT = _f("HOME_LAT", 38.9989)
-HOME_LON = _f("HOME_LON", -84.6266)
-HOME_ELEV_FT = _f("HOME_ELEV_FT", 900)
+# Where you are. The web UI writes home.json when you pick a spot on the map;
+# it wins over .env so both the UI and the watcher agree on one location.
+HOME_FILE = BASE_DIR / "home.json"
+
+
+def _home_override():
+    try:
+        import json
+        return json.loads(HOME_FILE.read_text())
+    except Exception:
+        return {}
+
+
+_home = _home_override()
+HOME_LAT = float(_home.get("lat") or _f("HOME_LAT", 38.9989))
+HOME_LON = float(_home.get("lon") or _f("HOME_LON", -84.6266))
+HOME_ELEV_FT = float(_home.get("elev_ft") or _f("HOME_ELEV_FT", 900))
+HOME_LABEL = _home.get("label") or "Home"
 
 # How much sky.
 SCAN_RADIUS_NM = _f("SCAN_RADIUS_NM", 20)

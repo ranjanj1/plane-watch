@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "plane-watch-ui",
+      "runtimeExecutable": "./.venv/bin/python",
+      "runtimeArgs": ["webapp.py"],
+      "port": 5055
+    }
+  ]
+}
