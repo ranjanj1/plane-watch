@@ -121,6 +121,10 @@ def poll_once(dry_run=False, verbose=True):
 
     observe(planes)
     for plane in planes:
+        # Offline enrichment (airline, type, phase) is cheap and belongs on every
+        # logged row. The route lookup is a network call, so it waits until we
+        # know we're actually pushing about this one.
+        enrich.enrich(plane, with_route=False)
         track_encounter(plane)
 
         if not is_alertable(plane):
@@ -128,7 +132,7 @@ def poll_once(dry_run=False, verbose=True):
         if db.recently_alerted(plane["hex"], ALERT_COOLDOWN_MIN):
             continue
 
-        enrich.enrich(plane)  # route lookup only for ones we're actually pushing
+        enrich.enrich(plane)  # now with the route lookup
         title, body = alert_title(plane), format_alert(plane)
         if dry_run:
             print(f"\n--- would push ---\n{title}\n{body}\n")
