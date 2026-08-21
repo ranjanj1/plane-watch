@@ -1,10 +1,42 @@
-# plane-watch
+# Plane Watch
 
-Live view of every aircraft over your apartment, and a push notification when
-one is about to pass directly overhead — with the airline, flight number,
-aircraft type, where it's going, and **which way to look**.
+**A plane passing directly overhead is invisible from a balcony.** It's behind
+the ceiling. So an app that pings you when aircraft come *close* is telling you
+about precisely the ones you can't see.
 
-Built for Florence, KY, under the CVG approach paths.
+Plane Watch tracks the wedge of sky you can actually see — bounded by your walls,
+your railing, and the floor of the unit above you — and tells you what's about to
+cross it, which way to face, and how far up to look.
+
+![Live map of aircraft over Florence, KY](docs/demo.gif)
+
+Built under the approach paths of CVG, which is DHL's Americas superhub and a
+major Amazon Air hub — so the sky here is busiest at 2am, full of freighters.
+
+---
+
+## The idea
+
+Point your phone's compass off the balcony. That heading, plus how far you can
+see left and right, plus the angles your railing and ceiling cut off, define a
+wedge. Everything else is wall.
+
+Near a busy airport the filter is brutal, and that's the point — a typical scan
+finds **10 aircraft in range and 2 you could actually see:**
+
+| | |
+|---|---|
+| ![Full map](docs/screenshot-map.png) | ![Visible only](docs/screenshot-visible-only.png) |
+| Everything in range. Dimmed rows are aircraft you can't see. | `👁 Visible only` — what's left. |
+
+Click any aircraft for a compass showing which way to face and a protractor
+showing how far up to look:
+
+<p align="center">
+  <img src="docs/screenshot-detail.png" width="420" alt="Aircraft detail card">
+</p>
+
+There's a terminal version too, if you'd rather not open a browser:
 
 ```
 PLANE WATCH  38.9989, -84.6266   scanning 20 nm  ·  overhead = 3 nm  ·  18:31:02
@@ -14,6 +46,9 @@ FLIGHT    AIRLINE               AIRCRAFT               ALT  KTS LOOK      DIST C
   ATN3315 Air Transport Intl    BOEING 767-300       9,675  286 NE   7°   12.6 passing        descending into LUK
   LXJ319  Flexjet               EMBRAER Praetor 500 40,525  466 SE  23°   15.6 passing        overflight at cruise
 ```
+
+Everything runs on free, keyless community ADS-B feeds. No API key, no account,
+no card.
 
 ## Setup
 
