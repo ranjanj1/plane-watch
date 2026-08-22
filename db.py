@@ -96,14 +96,26 @@ def mark_alerted(hex_code):
 
 def cached_route(callsign, max_age_hours=12):
     cutoff = (datetime.now() - timedelta(hours=max_age_hours)).isoformat(timespec="seconds")
-    with connect() as conn:
-        row = conn.execute(
-            "SELECT route FROM route_cache WHERE callsign = ? AND fetched_at > ?",
-            (callsign, cutoff)).fetchone()
+    # The cache is an optimisation, not a dependency. On a read-only or ephemeral
+    # filesystem a failure here should read as a miss, not take the request down.
+    try:
+        with connect() as conn:
+            row = conn.execute(
+                "SELECT route FROM route_cache WHERE callsign = ? AND fetched_at > ?",
+                (callsign, cutoff)).fetchone()
+    except sqlite3.Error:
+        return None
     return row["route"] if row else None
 
 
 def cache_route(callsign, route):
+    try:
+        _cache_route(callsign, route)
+    except sqlite3.Error:
+        pass          # losing a cache write costs one extra lookup, nothing more
+
+
+def _cache_route(callsign, route):
     with connect() as conn:
         conn.execute(
             """INSERT INTO route_cache (callsign, route, fetched_at) VALUES (?,?,?)

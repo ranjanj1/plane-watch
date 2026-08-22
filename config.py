@@ -7,6 +7,17 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
+# Anything we write lives here. Locally that's the project folder; on a hosted
+# read-only filesystem (Vercel and friends) point it at a writable temp dir with
+# PLANEWATCH_STATE_DIR=/tmp. Reference data stays in the repo either way.
+STATE_DIR = Path(os.getenv("PLANEWATCH_STATE_DIR") or BASE_DIR)
+
+# A hosted instance is shared: several visitors hit the same warm container. If
+# one of them saved a location it would become everyone else's default, so
+# persisting "home" is a local-only feature. The map still works either way -
+# the page sends lat/lon with every /api/planes call.
+HOSTED = bool(os.getenv("PLANEWATCH_STATE_DIR"))
+
 
 def _f(name, default):
     return float(os.getenv(name) or default)
@@ -18,7 +29,7 @@ def _i(name, default):
 
 # Where you are. The web UI writes home.json when you pick a spot on the map;
 # it wins over .env so both the UI and the watcher agree on one location.
-HOME_FILE = BASE_DIR / "home.json"
+HOME_FILE = STATE_DIR / "home.json"
 
 
 def _home_override():
@@ -30,10 +41,12 @@ def _home_override():
 
 
 _home = _home_override()
-HOME_LAT = float(_home.get("lat") or _f("HOME_LAT", 38.9989))
-HOME_LON = float(_home.get("lon") or _f("HOME_LON", -84.6266))
+# Fallback is CVG airport - a public landmark, and a sensible default for
+# anyone who clones this. home.json overrides it the moment you pick a spot.
+HOME_LAT = float(_home.get("lat") or _f("HOME_LAT", 39.0489))
+HOME_LON = float(_home.get("lon") or _f("HOME_LON", -84.6678))
 HOME_ELEV_FT = float(_home.get("elev_ft") or _f("HOME_ELEV_FT", 900))
-HOME_LABEL = _home.get("label") or "Home"
+HOME_LABEL = _home.get("label") or os.getenv("HOME_LABEL") or "Home"
 
 # How much sky.
 SCAN_RADIUS_NM = _f("SCAN_RADIUS_NM", 20)
@@ -60,7 +73,7 @@ ADSB_SOURCE = os.getenv("ADSB_SOURCE", "adsbfi").strip().lower()
 NTFY_BASE_URL = (os.getenv("NTFY_BASE_URL") or "https://ntfy.sh").rstrip("/")
 NTFY_TOPIC = (os.getenv("NTFY_TOPIC") or "").strip()
 
-DB_PATH = BASE_DIR / "sightings.sqlite"
+DB_PATH = STATE_DIR / "sightings.sqlite"
 DATA_DIR = BASE_DIR / "data"
 AIRLINES_CSV = DATA_DIR / "airlines.csv"
 AIRPORTS_CSV = DATA_DIR / "airports.csv"

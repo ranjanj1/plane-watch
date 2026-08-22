@@ -13,7 +13,7 @@ from flask import Flask, jsonify, request, send_from_directory
 import enrich
 import geo
 import view
-from config import (BASE_DIR, HOME_ELEV_FT, HOME_FILE, HOME_LABEL, HOME_LAT,
+from config import (BASE_DIR, HOME_ELEV_FT, HOME_FILE, HOME_LABEL, HOME_LAT, HOSTED,
                     HOME_LON, OVERHEAD_RADIUS_NM, POLL_INTERVAL_SEC,
                     SCAN_RADIUS_NM, VIEW_BEARING_DEG, VIEW_MAX_ELEV_DEG,
                     VIEW_MIN_ELEV_DEG, VIEW_WIDTH_DEG)
@@ -117,9 +117,17 @@ def api_set_home():
     except (KeyError, TypeError, ValueError):
         return jsonify({"error": "lat and lon are required numbers"}), 400
 
+    if HOSTED:
+        # Shared instance - accept the pick for this session but never persist it,
+        # or the next visitor inherits someone else's balcony.
+        return jsonify({"saved": home,
+                        "persisted": False,
+                        "note": "Location applies to this session only on the hosted demo."})
+
     HOME_FILE.write_text(json.dumps(home, indent=2) + "\n")
     # config.py reads this at import, so long-running processes need a restart.
     return jsonify({"saved": home,
+                    "persisted": True,
                     "note": "Restart watch.py for notifications to use this location."})
 
 
