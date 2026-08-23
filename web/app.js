@@ -17,6 +17,38 @@ const state = {
   visibleOnly: false
 };
 
+/* ------------------------------------------------------------- persistence
+
+   Where you're standing is yours, not the server's. A hosted instance is
+   shared between visitors, so saving "home" server-side would hand your spot
+   to the next person. Keeping it in localStorage means your browser remembers
+   your balcony - the exact bearing and width of the wedge you can actually
+   see - and nobody else's view changes.                                     */
+
+const STORE_KEY = "planewatch.home.v1";
+
+function loadSaved() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    if (typeof saved?.home?.lat !== "number" || typeof saved?.home?.lon !== "number") return null;
+    return saved;
+  } catch {
+    return null;   // private browsing, disabled storage, or corrupt entry
+  }
+}
+
+function persist() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ home: state.home, view: state.view }));
+  } catch { /* storage unavailable - the session still works, it just won't persist */ }
+}
+
+function forgetSaved() {
+  try { localStorage.removeItem(STORE_KEY); } catch { /* nothing to do */ }
+}
+
 const $ = (id) => document.getElementById(id);
 
 let map, homeMarker, scanCircle, overheadCircle, planeLayer, trailLayer, coneShape;
@@ -182,6 +214,7 @@ function setHome(lat, lon, label) {
   state.home.lat = lat;
   state.home.lon = lon;
   if (label) state.home.label = label;
+  persist();
   homeMarker.setLatLng([lat, lon]);
   scanCircle.setLatLng([lat, lon]);
   overheadCircle.setLatLng([lat, lon]);
@@ -451,6 +484,7 @@ function onConeInput() {
   }
   updateConeReadout();
   drawCone();
+  persist();
   refresh();
 }
 
@@ -464,10 +498,18 @@ async function saveHome() {
     body: JSON.stringify({ lat, lon, elev_ft: state.home.elev_ft,
                            label: state.home.label, view: state.view })
   });
-  const data = await resp.json();
+  persist();
+
+  let serverNote = "";
+  try {
+    serverNote = (await resp.json()).note || "";
+  } catch { /* hosted demos may not answer; the local save already happened */ }
+
   const note = $("saveNote");
   note.hidden = false;
-  note.textContent = data.note || "Saved.";
+  note.textContent = serverNote
+    ? `Saved in this browser. ${serverNote}`
+    : "Saved in this browser.";
 }
 
 /* -------------------------------------------------------------------- boot */
@@ -481,6 +523,13 @@ async function boot() {
     state.pollSec = cfg.poll_interval_sec || 5;
     if (cfg.view) state.view = cfg.view;
   } catch { /* fall back to the defaults in state */ }
+
+  // Anything you set previously wins over the server's default.
+  const saved = loadSaved();
+  if (saved) {
+    state.home = { ...state.home, ...saved.home };
+    if (saved.view) state.view = { ...state.view, ...saved.view };
+  }
 
   initMap();
   $("locLabel").textContent = state.home.label || "Home";
@@ -498,6 +547,14 @@ async function boot() {
   };
 
   $("gpsBtn").onclick = useDeviceLocation;
+
+  const resetBtn = $("resetBtn");
+  if (resetBtn) {
+    resetBtn.onclick = () => {
+      forgetSaved();
+      location.reload();   // simplest way back to the server's default
+    };
+  }
   $("searchInput").addEventListener("input", scheduleSearch);
   $("searchInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); clearTimeout(searchTimer); doSearch(); }
