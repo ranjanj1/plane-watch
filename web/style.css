@@ -263,6 +263,7 @@ input:focus { outline: none; border-color: var(--accent); }
   .map-wrap { flex: 1; min-height: 45vh; }
   .detail { right: 8px; left: 8px; width: auto; top: auto; bottom: 8px; }
   .sheet { left: 8px; right: 8px; width: auto; }
+  .leaflet-control-attribution { font-size: 10px; }   /* keeps the map credit on one line */
   /* Clear the Leaflet attribution strip along the bottom edge. */
   .legend { bottom: 30px; left: 8px; font-size: 10px; padding: 5px 8px; gap: 5px; }
   .sw { width: 11px; height: 11px; }

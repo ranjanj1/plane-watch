@@ -150,15 +150,30 @@ function drawCone() {
   coneShape.bringToBack();
 }
 
+// The background is OpenFreeMap: free, no key. Its dark style keeps aircraft
+// legible; OSM standard is far too bright. Its scripts are deferred, so they are
+// only there once the page has parsed, and the planes show with or without them.
+const pageParsed = new Promise((done) => addEventListener("DOMContentLoaded", done));
+
+const MAP_CREDIT = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a>'
+  + ' &copy; <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a>'
+  + ' &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
+
+function drawBackground() {
+  if (!L.maplibreGL) return;                      // its scripts didn't load
+  const layer = L.maplibreGL({
+    style: "https://tiles.openfreemap.org/styles/dark",
+    attributionControl: { customAttribution: MAP_CREDIT }
+  });
+  try { layer.addTo(map); }
+  catch { map.off(layer.getEvents(), layer); }    // no WebGL: plain background
+}
+
 function initMap() {
   map = L.map("map", { zoomControl: true, attributionControl: true })
         .setView([state.home.lat, state.home.lon], 10);
 
-  // CARTO dark basemap keeps aircraft legible; OSM standard is far too bright.
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-    subdomains: "abcd", maxZoom: 19
-  }).addTo(map);
+  pageParsed.then(drawBackground);
 
   trailLayer = L.layerGroup().addTo(map);
   planeLayer = L.layerGroup().addTo(map);

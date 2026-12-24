@@ -192,7 +192,7 @@ Let it log for a week first, then tune against what actually showed up.
 | airport names | [OurAirports](https://ourairports.com) | offline CSV |
 | routes | [hexdb.io](https://hexdb.io) | **schedules, not live truth** |
 | address search | [Nominatim](https://nominatim.openstreetmap.org) | proxied through `/api/search`, rate-limited to 1 req/sec |
-| map tiles | CARTO dark basemap | loaded in the browser from a CDN |
+| map background | [OpenFreeMap](https://openfreemap.org) | free, no key, loaded in the browser |
 
 Aircraft broadcast their position continuously on 1090 MHz (ADS-B). These feeds
 re-broadcast what volunteers' antennas hear. They run on donated bandwidth —
